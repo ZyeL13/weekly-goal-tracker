@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.5.1",
+  "key": "weekly-goal-tracker",
+  "name": "Weekly Goal Tracker",
+  "baseUrl": "https://PLACEHOLDER-BASE-URL",
+  "description": "See your weekly tracked-hours goal at a glance: progress bar, per-day breakdown and billable split, right inside Clockify.",
+  "iconPath": "/icon.png",
+  "minimalSubscriptionPlan": "FREE",
+  "scopes": ["TIME_ENTRY_READ", "USER_READ"],
+  "components": [
+    {
+      "type": "sidebar",
+      "label": "Weekly Goal",
+      "accessLevel": "EVERYONE",
+      "path": "/"
+    }
+  ]
+}

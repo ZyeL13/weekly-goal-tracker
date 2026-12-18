@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly Goal Tracker</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1c2333;
+    --muted: #6b7280;
+    --card: #f7f8fa;
+    --border: #e5e7eb;
+    --accent: #03a9f4;
+    --accent-soft: #e1f5fe;
+    --good: #22c55e;
+    --warn: #f59e0b;
+    --over: #8b5cf6;
+  }
+  .theme-dark {
+    --bg: #1c2333;
+    --fg: #f3f4f6;
+    --muted: #9ca3af;
+    --card: #262e3f;
+    --border: #374151;
+    --accent: #4fc3f7;
+    --accent-soft: #1e3a4f;
+    --good: #4ade80;
+    --warn: #fbbf24;
+    --over: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--fg);
+    padding: 24px 20px; font-size: 14px; line-height: 1.45;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  h1 { font-size: 17px; font-weight: 700; }
+  .goal-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 12px; cursor: pointer;
+    font-size: 13px; font-weight: 600; color: var(--muted);
+    user-select: none;
+  }
+  .goal-pill:hover { border-color: var(--accent); color: var(--fg); }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px; margin-bottom: 14px;
+  }
+  .progress-row { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; }
+  .progress-row .big { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
+  .progress-row .of { color: var(--muted); font-size: 15px; }
+  .bar-track {
+    height: 12px; border-radius: 999px; background: var(--border); overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 999px; background: var(--accent);
+    transition: width .5s ease;
+  }
+  .bar-fill.over { background: var(--over); }
+  .bar-fill.almost { background: var(--good); }
+  .substats { display: flex; gap: 18px; margin-top: 12px; flex-wrap: wrap; }
+  .substat .k { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600; }
+  .substat .v { font-size: 15px; font-weight: 700; margin-top: 2px; }
+  .week { display: flex; align-items: flex-end; gap: 10px; height: 130px; padding-top: 6px; }
+  .day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .day .col-wrap { width: 100%; flex: 1; display: flex; align-items: flex-end; }
+  .day .col {
+    width: 100%; min-height: 3px; border-radius: 6px 6px 2px 2px;
+    background: var(--accent); opacity: .55; transition: height .4s ease;
+  }
+  .day.today .col { opacity: 1; box-shadow: 0 0 0 2px var(--accent-soft); }
+  .day.future .col { opacity: .15; }
+  .day .lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .day .hrs { font-size: 11px; font-weight: 700; }
+  .week-footer { display: flex; justify-content: space-between; margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .legend { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .legend.bill { background: var(--accent); }
+  .legend.non { background: var(--border); }
+  .goal-editor { display: none; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .goal-editor.open { display: flex; }
+  .goal-editor input {
+    width: 90px; padding: 6px 10px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--card); color: var(--fg); font-size: 14px;
+  }
+  .goal-editor button, .retry {
+    padding: 6px 14px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--accent); color: #fff; border: none; font-weight: 600; cursor: pointer; font-size: 13px;
+  }
+  .goal-editor .cancel { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .banner {
+    background: var(--warn); color: #1c2333; border-radius: 8px;
+    padding: 8px 12px; margin-bottom: 14px; font-size: 12px; font-weight: 600;
+    display: none;
+  }
+  .banner.dev { display: block; background: var(--accent-soft); color: var(--fg); }
+  .state { text-align: center; color: var(--muted); padding: 40px 0; }
+  .state .retry { margin-top: 12px; }
+  footer { margin-top: 16px; text-align: center; color: var(--muted); font-size: 11px; }
+  a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="devBanner" class="banner"></div>
+  <header>
+    <h1>Weekly Goal</h1>
+    <div class="goal-pill" id="goalPill" title="Edit weekly goal">🎯 <span id="goalLabel">40h</span> ▾</div>
+  </header>
+  <div class="goal-editor" id="goalEditor">
+    <label for="goalInput">Weekly target (h):</label>
+    <input id="goalInput" type="number" min="1" max="168" step="1" value="40">
+    <button id="goalSave">Save</button>
+    <button id="goalCancel" class="cancel">Cancel</button>
+  </div>
+
+  <div id="content">
+    <div class="state" id="stateLoading">Loading your week…</div>
+    <div class="state" id="stateError" style="display:none">
+      <div id="errMsg">Could not load time entries.</div>
+      <button class="retry" id="retryBtn">Retry</button>
+    </div>
+    <div class="state" id="stateEmpty" style="display:none">
+      <div>No time tracked this week yet.<br>Start the timer and come back 👋</div>
+    </div>
+
+    <div id="dash" style="display:none">
+      <div class="card">
+        <div class="progress-row">
+          <span class="big" id="totH">0</span><span class="of">/ <span id="goalH">40</span> h</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="bar" style="width:0%"></div></div>
+        <div class="substats">
+          <div class="substat"><div class="k">Progress</div><div class="v" id="pct">0%</div></div>
+          <div class="substat"><div class="k">Billable</div><div class="v" id="billH">0h</div></div>
+          <div class="substat"><div class="k">Non-billable</div><div class="v" id="nonH">0h</div></div>
+          <div class="substat"><div class="k">Remaining</div><div class="v" id="remH">40h</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="week" id="week"></div>
+        <div class="week-footer">
+          <span><span class="legend bill"></span>tracked</span>
+          <span id="weekRange"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>Data stays in your browser. Only reads time entries you can already see.</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var QS = new URLSearchParams(location.search);
+  var TOKEN = QS.get('auth_token');
+  var DEV = !TOKEN;
+  var GOAL_KEY = 'wgt:weeklyGoal';
+  var WSTART_KEY = 'wgt:weekStart';
+
+  var claims = null;
+  var goal = parseInt(localStorage.getItem(GOAL_KEY) || '40', 10) || 40;
+  var weekStartDay = localStorage.getItem(WSTART_KEY) === 'sun' ? 0 : 1;
+
+  if (DEV) {
+    var b = document.getElementById('devBanner');
+    b.textContent = 'Dev mode — demo data shown (no auth_token in URL).';
+    b.classList.add('dev');
+    claims = { backendUrl: 'https://api.clockify.me/api', workspaceId: 'dev', user: 'dev', theme: 'DEFAULT' };
+  } else {
+    try { claims = JSON.parse(b64url(TOKEN.split('.')[1])); } catch (e) { claims = {}; }
+  }
+
+  if ((claims.theme || '').toUpperCase().indexOf('DARK') >= 0) {
+    document.documentElement.classList.add('theme-dark');
+  }
+
+  function b64url(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return atob(s);
+  }
+
+  // ---- week helpers -------------------------------------------------
+  function startOfWeek(d) {
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var diff = (x.getDay() - weekStartDay + 7) % 7;
+    x.setDate(x.getDate() - diff);
+    return x;
+  }
+  function weekDays() {
+    var s = startOfWeek(new Date());
+    var out = [];
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(s); d.setDate(s.getDate() + i); out.push(d);
+    }
+    return out;
+  }
+  function iso(d, endOfDay) {
+    var t = endOfDay ? [23, 59, 59] : [0, 0, 0];
+    var off = -d.getTimezoneOffset();
+    var sign = off >= 0 ? '+' : '-';
+    var oh = String(Math.abs(off / 60 | 0)).padStart(2, '0');
+    var om = String(Math.abs(off % 60)).padStart(2, '0');
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0') + 'T' + String(t[0]).padStart(2, '0') + ':' +
+      String(t[1]).padStart(2, '0') + ':' + String(t[2]).padStart(2, '0') + sign + oh + ':' + om;
+  }
+  function fmtH(ms) { return (ms / 3600000).toFixed(1).replace(/\.0$/, ''); }
+  function fmtClock(ms) {
+    var m = Math.round(ms / 60000);
+    return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+  }
+
+  // ---- data ----------------------------------------------------------
+  function fetchEntries(from, to) {
+    var base = (claims.backendUrl || 'https://api.clockify.me/api').replace(/\/$/, '');
+    var url = base + '/v1/workspaces/' + claims.workspaceId + '/user/' + claims.user +
+      '/time-entries?hydrated=false&page-size=200&start=' + encodeURIComponent(iso(from)) +
+      '&end=' + encodeURIComponent(iso(to, true));
+    return fetch(url, { headers: { 'X-Addon-Token': TOKEN } })
+      .then(function (r) {
+        if (r.status === 401) { refreshToken(); throw new Error('auth'); }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      });
+  }
+  function refreshToken() {
+    try {
+      window.top.postMessage(JSON.stringify({ action: 'refreshAddonToken' }), '*');
+    } catch (e) { /* noop */ }
+  }
+
+  function aggregate(entries, days) {
+    var perDay = days.map(function () { return 0; });
+    var bill = 0, total = 0;
+    var now = new Date();
+    entries.forEach(function (e) {
+      var iv = e.timeInterval || {};
+      if (!iv.start) return;
+      var st = new Date(iv.start);
+      var en = iv.end ? new Date(iv.end) : now;
+      var dur = (iv.duration && iv.duration.seconds != null)
+        ? iv.duration.seconds * 1000 : Math.max(0, en - st);
+      var di = days.findIndex(function (d) {
+        return st.getFullYear() === d.getFullYear() && st.getMonth() === d.getMonth() && st.getDate() === d.getDate();
+      });
+      if (di < 0) return;
+      perDay[di] += dur; total += dur;
+      if (e.billable) bill += dur;
+    });
+    return { perDay: perDay, bill: bill, total: total };
+  }
+
+  // ---- render --------------------------------------------------------
+  function render(agg, days) {
+    document.getElementById('dash').style.display = '';
+    document.getElementById('totH').textContent = fmtH(agg.total);
+    document.getElementById('goalH').textContent = goal;
+    document.getElementById('goalLabel').textContent = goal + 'h';
+    var goalMs = goal * 3600000;
+    var pct = Math.min(200, Math.round(agg.total / goalMs * 100));
+    var bar = document.getElementById('bar');
+    bar.style.width = Math.min(100, pct) + '%';
+    bar.className = 'bar-fill' + (pct >= 100 ? ' over' : (pct >= 85 ? ' almost' : ''));
+    document.getElementById('pct').textContent = pct + '%';
+    document.getElementById('billH').textContent = fmtH(agg.bill) + 'h';
+    document.getElementById('nonH').textContent = fmtH(agg.total - agg.bill) + 'h';
+    document.getElementById('remH').textContent = pct >= 100 ? 'done 🎉' : fmtH(Math.max(0, goalMs - agg.total)) + 'h';
+
+    var max = Math.max.apply(null, days.map(function (d, i) { return agg.perDay[i]; }).concat([goalMs / 7]));
+    var labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    if (weekStartDay === 0) labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var todayIdx = days.findIndex(function (d) {
+      return d.toDateString() === new Date().toDateString();
+    });
+    var wk = document.getElementById('week');
+    wk.innerHTML = '';
+    days.forEach(function (d, i) {
+      var el = document.createElement('div');
+      el.className = 'day' + (i === todayIdx ? ' today' : (i > todayIdx ? ' future' : ''));
+      var h = agg.perDay[i] > 0 ? Math.max(4, agg.perDay[i] / max * 100) : 2;
+      el.innerHTML = '<span class="hrs">' + (agg.perDay[i] > 0 ? fmtH(agg.perDay[i]) : '') + '</span>' +
+        '<div class="col-wrap"><div class="col" style="height:' + h + '%"></div></div>' +
+        '<span class="lbl">' + labels[i] + '</span>';
+      wk.appendChild(el);
+    });
+    document.getElementById('weekRange').textContent =
+      days[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' – ' +
+      days[6].toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+
+  function show(id) {
+    ['stateLoading', 'stateError', 'stateEmpty'].forEach(function (s) {
+      document.getElementById(s).style.display = s === id ? '' : 'none';
+    });
+    if (id) document.getElementById('dash').style.display = 'none';
+  }
+
+  function load() {
+    show('stateLoading');
+    var days = weekDays();
+    if (DEV) {
+      // deterministic demo data around the current week
+      var fake = [];
+      days.forEach(function (d, i) {
+        var h = [7.5, 8.2, 6.1, 8.5, 5.0, 0, 0][i] || 0;
+        if (!h) return;
+        var st = new Date(d); st.setHours(9, 0, 0, 0);
+        var en = new Date(st.getTime() + h * 3600000);
+        fake.push({ timeInterval: { start: st.toISOString(), end: en.toISOString() }, billable: i < 4 });
+      });
+      setTimeout(function () { render(aggregate(fake, days), days); }, 300);
+      return;
+    }
+    fetchEntries(days[0], days[6])
+      .then(function (entries) {
+        if (!entries.length) { show('stateEmpty'); return; }
+        show(null);
+        render(aggregate(entries, days), days);
+      })
+      .catch(function (err) {
+        if (err.message === 'auth') return; // refresh requested, iframe likely reloads
+        document.getElementById('errMsg').textContent = 'Could not load time entries (' + err.message + ').';
+        show('stateError');
+      });
+  }
+
+  // ---- goal editor ----------------------------------------------------
+  document.getElementById('goalPill').addEventListener('click', function () {
+    document.getElementById('goalEditor').classList.add('open');
+    document.getElementById('goalInput').value = goal;
+    document.getElementById('goalInput').focus();
+  });
+  document.getElementById('goalSave').addEventListener('click', function () {
+    var v = parseInt(document.getElementById('goalInput').value, 10);
+    if (v >= 1 && v <= 168) {
+      goal = v;
+      localStorage.setItem(GOAL_KEY, String(v));
+    }
+    document.getElementById('goalEditor').classList.remove('open');
+    if (!DEV) load();
+    else load();
+  });
+  document.getElementById('goalCancel').addEventListener('click', function () {
+    document.getElementById('goalEditor').classList.remove('open');
+  });
+  document.getElementById('goalInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') document.getElementById('goalSave').click();
+    if (e.key === 'Escape') document.getElementById('goalCancel').click();
+  });
+  document.getElementById('retryBtn').addEventListener('click', load);
+
+  // live update when entries change while the page is open
+  window.addEventListener('message', function (ev) {
+    try {
+      var m = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (m && m.title && m.title.indexOf('TIME_ENTRY') === 0) load();
+      if (m && m.action === 'refreshAddonToken') { /* Clockify will refresh the iframe */ }
+    } catch (e) { /* ignore non-JSON messages */ }
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
