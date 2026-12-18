@@ -314,7 +314,7 @@
         var en = new Date(st.getTime() + h * 3600000);
         fake.push({ timeInterval: { start: st.toISOString(), end: en.toISOString() }, billable: i < 4 });
       });
-      setTimeout(function () { render(aggregate(fake, days), days); }, 300);
+      setTimeout(function () { show(null); render(aggregate(fake, days), days); }, 300);
       return;
     }
     fetchEntries(days[0], days[6])
