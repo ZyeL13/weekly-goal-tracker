@@ -2,7 +2,7 @@
   "schemaVersion": "1.5.1",
   "key": "weekly-goal-tracker",
   "name": "Weekly Goal Tracker",
-  "baseUrl": "https://PLACEHOLDER-BASE-URL",
+  "baseUrl": "https://zyel13.github.io/weekly-goal-tracker",
   "description": "See your weekly tracked-hours goal at a glance: progress bar, per-day breakdown and billable split, right inside Clockify.",
   "iconPath": "/icon.png",
   "minimalSubscriptionPlan": "FREE",
